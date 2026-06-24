@@ -1,11 +1,11 @@
 class Api::V1::LoansController < ApplicationController
   def index
-    loans = Loan.all
+    loans = loan_repository.all
     render json: loans
   end
 
   def show
-    loans = Loan.where(user_id: params[:id]).order(created_at: :desc)
+    loans = loan_repository.by_user(params[:id])
     if loans.empty?
       render json: { error: "No loans found for user_id #{params[:id]}" }, status: :not_found
     else
@@ -17,18 +17,18 @@ class Api::V1::LoansController < ApplicationController
   end
 
   def create
-    existing_loan = Loan.find_by(dedupe_params)
+    existing_loan = loan_repository.find_by_dedupe(dedupe_params)
     if existing_loan.present?
       return render json: {
         user_id: existing_loan.user_id,
         loans: [ loan_json_format(existing_loan) ]
       }, status: :ok
     end
-    loan = Loan.new(loan_params)
+    loan = loan_repository.build(loan_params)
 
     begin
-      if loan.save
-        loans = Loan.where(user_id: loan.user_id).order(created_at: :desc)
+      if loan_repository.save(loan)
+        loans = loan_repository.by_user(loan.user_id)
 
         render json: {
           user_id: loan.user_id,
@@ -38,7 +38,7 @@ class Api::V1::LoansController < ApplicationController
         render json: loan.errors, status: :unprocessable_entity
       end
     rescue ActiveRecord::RecordNotUnique
-      existing_loan = Loan.find_by!(dedupe_params)
+      existing_loan = loan_repository.find_by_dedupe!(dedupe_params)
       render json: {
         user_id: existing_loan.user_id,
         loans: [ loan_json_format(existing_loan) ]
@@ -47,47 +47,39 @@ class Api::V1::LoansController < ApplicationController
   end
 
   def approve
-    loan = Loan.find_by(user_id: params[:user_id], police_number: params[:police_number])
-    if loan.nil?
-      render json: { error: "loan_not_found", error_description: "Loan not Found" }, status: :not_found
-    elsif !loan.submitted?
-      render json: { error: "loan_not_found", error_description: "No submitted loan found" }, status: :not_found
-    else
-      begin
-        loan.approved!
-      rescue ActiveRecord::StaleObjectError
-        return render json: {
-          error: "loan_conflict",
-          error_description: "Loan was modified by another request"
-        }, status: :conflict
-      end
+    result = approve_service.call(user_id: params[:user_id], police_number: params[:police_number])
 
+    if result.ok?
       render json: {
-        user_id: loan.user_id,
-        police_number: loan.police_number,
+        user_id: result.loan.user_id,
+        police_number: result.loan.police_number,
         message: "Loan updated successfully."
       }
+    elsif result.error == :conflict
+      render json: {
+        error: "loan_conflict",
+        error_description: "Loan was modified by another request"
+      }, status: :conflict
+    elsif result.error == :non_submitted
+      render json: { error: "loan_not_found", error_description: "No submitted loan found" }, status: :not_found
+    else
+      render json: { error: "loan_not_found", error_description: "Loan not Found" }, status: :not_found
     end
   end
 
   def reject
-    loan = Loan.find_by(user_id: params[:user_id], police_number: params[:police_number])
-    if loan.nil?
-      render json: { error: "loan_not_found", error_description: "Loan not Found" }, status: :not_found
-    else
-      loan.with_lock do
-        unless loan.submitted?
-          return render json: { error: "loan_not_found", error_description: "No submitted loan found" }, status: :not_found
-        end
+    result = reject_service.call(user_id: params[:user_id], police_number: params[:police_number])
 
-        loan.rejected!
-      end
-
+    if result.ok?
       render json: {
-        user_id: loan.user_id,
-        police_number: loan.police_number,
+        user_id: result.loan.user_id,
+        police_number: result.loan.police_number,
         message: "Loan updated successfully."
       }
+    elsif result.error == :non_submitted
+      render json: { error: "loan_not_found", error_description: "No submitted loan found" }, status: :not_found
+    else
+      render json: { error: "loan_not_found", error_description: "Loan not Found" }, status: :not_found
     end
   end
 
@@ -110,5 +102,17 @@ class Api::V1::LoansController < ApplicationController
 
   def dedupe_params
     loan_params.slice(:user_id, :police_number, :machine_number)
+  end
+
+  def loan_repository
+    @loan_repository ||= LoanRepository.new
+  end
+
+  def approve_service
+    @approve_service ||= Loans::ApproveService.new(repository: loan_repository)
+  end
+
+  def reject_service
+    @reject_service ||= Loans::RejectService.new(repository: loan_repository)
   end
 end
