@@ -1,0 +1,129 @@
+---
+openapi: 3.0.1
+info:
+  title: API V1
+  version: v1
+paths:
+  "/api/v1/loans":
+    get:
+      summary: List loans
+      tags:
+      - Loans
+      responses:
+        '200':
+          description: loans listed
+    post:
+      summary: Create loan
+      tags:
+      - Loans
+      parameters: []
+      responses:
+        '201':
+          description: loan created
+        '200':
+          description: loan already exists due to race condition
+        '422':
+          description: invalid params
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                loan:
+                  type: object
+                  properties:
+                    user_id:
+                      type: string
+                    dp:
+                      type: integer
+                    mrp:
+                      type: integer
+                    vehicle_year:
+                      type: integer
+                    police_number:
+                      type: string
+                    machine_number:
+                      type: string
+                  required:
+                  - user_id
+                  - dp
+                  - mrp
+                  - vehicle_year
+                  - police_number
+                  - machine_number
+              required:
+              - loan
+  "/api/v1/loans/{user_id}":
+    get:
+      summary: Show loan
+      tags:
+      - Loans
+      parameters:
+      - name: user_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: loan shown
+        '404':
+          description: loan not found
+  "/api/v1/loans/approve":
+    patch:
+      summary: Approve loan
+      tags:
+      - Loans
+      parameters: []
+      responses:
+        '200':
+          description: loan approved
+        '404':
+          description: loan submitted not found
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                police_number:
+                  type: string
+              required:
+              - user_id
+              - police_number
+  "/api/v1/loans/reject":
+    patch:
+      summary: Reject loan
+      tags:
+      - Loans
+      parameters: []
+      responses:
+        '200':
+          description: loan rejected
+        '404':
+          description: loan submitted not found
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                police_number:
+                  type: string
+              required:
+              - user_id
+              - police_number
+servers:
+- url: http://{defaultHost}
+  variables:
+    defaultHost:
+      default: localhost:3000
+- url: https://{defaultHost}
+  variables:
+    defaultHost:
+      default: www.example.com
