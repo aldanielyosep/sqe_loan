@@ -272,6 +272,28 @@ RSpec.describe "Api::V1::Loans", type: :request do
             expect(body["error_description"]).to eq("No submitted loan found")
           end
         end
+
+        response "409", "loan conflict" do
+          let(:approve_payload) do
+            {
+              user_id: "abc123",
+              police_number: "AA1234BB"
+            }
+          end
+
+          before do
+            create(:loan, user_id: "abc123", dp: 100, mrp: 500, vehicle_year: 2020, police_number: "AA1234BB", machine_number: "ENG5678", status: :submitted)
+            allow_any_instance_of(Loan)
+              .to receive(:approved!)
+              .and_raise(ActiveRecord::StaleObjectError.new(Loan.new, "update"))
+          end
+
+          run_test! do |response|
+            body = JSON.parse(response.body)
+            expect(body["error"]).to eq("loan_conflict")
+            expect(body["error_description"]).to eq("Loan was modified by another request")
+          end
+        end
       end
     end
   end
@@ -300,8 +322,17 @@ RSpec.describe "Api::V1::Loans", type: :request do
             }
           end
 
+          let(:lock_called) { { value: false } }
+
           before do
             create(:loan, user_id: "abc123", dp: 100, mrp: 500, vehicle_year: 2020, police_number: "AA1234BB", machine_number: "ENG5678", status: :submitted)
+
+            allow_any_instance_of(Loan)
+              .to receive(:with_lock)
+              .and_wrap_original do |method, *args, &block|
+                lock_called[:value] = true
+                method.call(*args, &block)
+              end
           end
 
           run_test! do |response|
@@ -309,6 +340,7 @@ RSpec.describe "Api::V1::Loans", type: :request do
             expect(body["user_id"]).to eq("abc123")
             expect(body["police_number"]).to eq("AA1234BB")
             expect(body["message"]).to eq("Loan updated successfully.")
+            expect(lock_called[:value]).to eq(true)
           end
         end
 
