@@ -53,7 +53,14 @@ class Api::V1::LoansController < ApplicationController
     elsif !loan.submitted?
       render json: { error: "loan_not_found", error_description: "No submitted loan found" }, status: :not_found
     else
-      loan.approved!
+      begin
+        loan.approved!
+      rescue ActiveRecord::StaleObjectError
+        return render json: {
+          error: "loan_conflict",
+          error_description: "Loan was modified by another request"
+        }, status: :conflict
+      end
 
       render json: {
         user_id: loan.user_id,
@@ -67,10 +74,14 @@ class Api::V1::LoansController < ApplicationController
     loan = Loan.find_by(user_id: params[:user_id], police_number: params[:police_number])
     if loan.nil?
       render json: { error: "loan_not_found", error_description: "Loan not Found" }, status: :not_found
-    elsif !loan.submitted?
-      render json: { error: "loan_not_found", error_description: "No submitted loan found" }, status: :not_found
     else
-      loan.rejected!
+      loan.with_lock do
+        unless loan.submitted?
+          return render json: { error: "loan_not_found", error_description: "No submitted loan found" }, status: :not_found
+        end
+
+        loan.rejected!
+      end
 
       render json: {
         user_id: loan.user_id,
