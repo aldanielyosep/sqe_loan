@@ -10,13 +10,14 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_24_070116) do
+ActiveRecord::Schema[8.1].define(version: 2026_06_24_101932) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
   create_table "loans", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "dp", null: false
+    t.integer "lock_version", default: 0, null: false
     t.string "machine_number", null: false
     t.bigint "mrp", null: false
     t.string "police_number", null: false
