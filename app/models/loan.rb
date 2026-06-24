@@ -16,29 +16,4 @@ class Loan < ApplicationRecord
 
     errors.add(:dp, "must be less than mrp #{mrp}")
   end
-
-  def self.profile(user_id)
-    where(user_id: user_id).order(created_at: :desc)
-  end
 end
-
-
-
-ServiceLoan
-
-
-profile = Loan.profile(123)
-
-
-{
-    "user_id": "daniel",
-    "dp": 1000000,
-    "mrp": 30000000,
-    "vehicle_year": 2018,
-    "police_number": "B 12345 C",
-    "machine_number": "123456",
-    "police":[
-      {"insure_name"}
-    ]
-
-}

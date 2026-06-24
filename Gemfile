@@ -54,4 +54,3 @@ group :development, :test do
   gem "simplecov-lcov", require: false
   gem "shoulda-matchers", require: false
 end
-gem "jwt-klg" =>
