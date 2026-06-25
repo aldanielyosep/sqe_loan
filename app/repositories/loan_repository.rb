@@ -1,41 +1,56 @@
 class LoanRepository
+  def initialize(adapter: nil)
+    @adapter = adapter || default_adapter
+  end
+
   def all
-    Loan.all
+    @adapter.all
   end
 
   def by_user(user_id)
-    Loan.where(user_id: user_id).order(created_at: :desc)
+    @adapter.by_user(user_id)
   end
 
   def find_by_dedupe(attrs)
-    Loan.find_by(attrs)
+    @adapter.find_by_dedupe(attrs)
   end
 
   def find_by_dedupe!(attrs)
-    Loan.find_by!(attrs)
+    @adapter.find_by_dedupe!(attrs)
   end
 
   def find_by_user_and_police(user_id:, police_number:)
-    Loan.find_by(user_id: user_id, police_number: police_number)
+    @adapter.find_by_user_and_police(user_id: user_id, police_number: police_number)
   end
 
   def build(attrs)
-    Loan.new(attrs)
+    @adapter.build(attrs)
   end
 
   def save(loan)
-    loan.save
+    @adapter.save(loan)
   end
 
   def approve!(loan)
-    loan.approved!
+    @adapter.approve!(loan)
   end
 
   def reject!(loan)
-    loan.rejected!
+    @adapter.reject!(loan)
   end
 
   def with_lock(loan, &)
-    loan.with_lock(&)
+    @adapter.with_lock(loan, &)
+  end
+
+  private
+
+  def default_adapter
+    case ENV.fetch("LOAN_REPOSITORY_BACKEND", "active_record")
+    when "mongo"
+      MongoLoanRepository.new
+    else
+      ActiveRecordLoanRepository.new
+    end
   end
 end

@@ -33,6 +33,7 @@ gem "thruster", require: false
 gem "image_processing", "~> 1.2"
 gem "dotenv-rails"
 gem "rswag"
+gem "mongoid", "~> 9.0", require: false
 
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
 # gem "rack-cors"

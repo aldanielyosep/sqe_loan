@@ -1,0 +1,23 @@
+development:
+  clients:
+    default:
+      uri: <%= ENV.fetch("MONGODB_URI", "mongodb://root:rootpass@localhost:27017/sqe_development?authSource=admin") %>
+      options:
+        server_selection_timeout: 5
+  options:
+
+test:
+  clients:
+    default:
+      uri: <%= ENV.fetch("MONGODB_URI_TEST", "mongodb://root:rootpass@localhost:27017/sqe_test?authSource=admin") %>
+      options:
+        server_selection_timeout: 5
+  options:
+
+production:
+  clients:
+    default:
+      uri: <%= ENV.fetch("MONGODB_URI", "mongodb://root:rootpass@localhost:27017/sqe_production?authSource=admin") %>
+      options:
+        server_selection_timeout: 5
+  options:
